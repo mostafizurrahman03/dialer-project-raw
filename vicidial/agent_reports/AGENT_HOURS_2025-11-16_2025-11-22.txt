@@ -1,0 +1,30 @@
+
+Sunday    2025-11-16
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+
+Monday    2025-11-17
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+
+Tuesday   2025-11-18
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+
+Wednesday 2025-11-19
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+
+Thursday  2025-11-20
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+Md Jahangir Hossain wetechhub     18  0:00:18  0:02:08  0:04:59  0:00:08  0:07:33  0:35:54  2025-11-20 17:50:13  2025-11-20 18:26:07
+
+Friday    2025-11-21
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+
+Saturday  2025-11-22
+
+AGENT                USER     CALLS  TALK     PAUSE    WAIT     DISPO    ACTIVE   LOGTIME  FIRST                LAST                    
+Md Jahangir Hossain wetechhub     13  0:00:44  0:02:11  0:00:18  0:00:09  0:03:22  2:46:45  2025-11-22 09:15:08  2025-11-22 12:01:53

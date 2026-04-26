@@ -1,0 +1,172 @@
+<?php
+// upload_numbers.php - Upload numbers to specific campaign
+require_once 'config.php';
+require_once 'Database.php';
+
+header('Content-Type: application/json');
+
+class NumberUpload {
+    private $db;
+    
+    public function __construct() {
+        $this->db = new Database();
+    }
+    
+    public function handleUpload() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            return $this->response(false, 'Invalid request method');
+        }
+        
+        // Required fields
+        $campaignId = $_POST['campaign_id'] ?? '';
+        if (empty($campaignId)) {
+            return $this->response(false, 'campaign_id is required');
+        }
+        
+        // Get list_id for this campaign
+        $listId = $this->getListForCampaign($campaignId);
+        if (!$listId) {
+            return $this->response(false, 'No list found for this campaign');
+        }
+        
+        $numbers = [];
+        
+        if (isset($_POST['numbers'])) {
+            // Textarea input
+            $numbers = $this->parseNumbers($_POST['numbers']);
+        } elseif (isset($_FILES['numbers_file'])) {
+            // File upload
+            $numbers = $this->parseFile($_FILES['numbers_file']);
+        } else {
+            return $this->response(false, 'No numbers provided');
+        }
+        
+        if (empty($numbers)) {
+            return $this->response(false, 'No valid numbers found');
+        }
+        
+        // Process numbers
+        $results = $this->processNumbers($numbers, $listId, $campaignId);
+        
+        return $this->response(true, 'Numbers processed', $results);
+    }
+    
+    private function getListForCampaign($campaignId) {
+        $conn = $this->db->getConnection();
+        $result = $conn->query("
+            SELECT list_id 
+            FROM vicidial_lists 
+            WHERE campaign_id = '" . $conn->real_escape_string($campaignId) . "' 
+            LIMIT 1
+        ");
+        
+        if ($result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            return $row['list_id'];
+        }
+        
+        // If no list exists, create one
+        $listId = $campaignId . '_LIST';
+        $this->createList($listId, $campaignId . ' List', $campaignId);
+        return $listId;
+    }
+    
+    private function createList($listId, $listName, $campaignId) {
+        $conn = $this->db->getConnection();
+        $stmt = $conn->prepare("
+            INSERT INTO vicidial_lists 
+            (list_id, list_name, campaign_id, active) 
+            VALUES (?, ?, ?, 'Y')
+        ");
+        $stmt->bind_param("sss", $listId, $listName, $campaignId);
+        $stmt->execute();
+    }
+    
+    private function parseNumbers($text) {
+        $numbers = preg_split('/[\s,]+/', $text);
+        return array_filter(array_map('trim', $numbers));
+    }
+    
+    private function parseFile($file) {
+        $content = file_get_contents($file['tmp_name']);
+        return $this->parseNumbers($content);
+    }
+    
+    private function processNumbers($numbers, $listId, $campaignId) {
+        $validNumbers = [];
+        $invalidNumbers = [];
+        $duplicateNumbers = [];
+        
+        $conn = $this->db->getConnection();
+        
+        foreach ($numbers as $number) {
+            $clean = preg_replace('/[^0-9]/', '', $number);
+            
+            // Validate number
+            if (!$this->validateNumber($clean)) {
+                $invalidNumbers[] = $number;
+                continue;
+            }
+            
+            // Check for duplicate in this campaign
+            $check = $conn->query("
+                SELECT lead_id 
+                FROM vicidial_list 
+                WHERE phone_number = '$clean' 
+                AND list_id = '$listId'
+            ");
+            
+            if ($check->num_rows > 0) {
+                $duplicateNumbers[] = $number;
+                continue;
+            }
+            
+            // Add to vicidial_list
+            if ($this->addLead($clean, $listId)) {
+                $validNumbers[] = $number;
+            } else {
+                $invalidNumbers[] = $number;
+            }
+        }
+        
+        return [
+            'total' => count($numbers),
+            'valid' => count($validNumbers),
+            'invalid' => count($invalidNumbers),
+            'duplicate' => count($duplicateNumbers),
+            'campaign_id' => $campaignId,
+            'list_id' => $listId,
+            'valid_numbers' => $validNumbers,
+            'invalid_numbers' => $invalidNumbers,
+            'duplicate_numbers' => $duplicateNumbers
+        ];
+    }
+    
+    private function validateNumber($number) {
+        $clean = preg_replace('/[^0-9]/', '', $number);
+        return strlen($clean) >= 10 && strlen($clean) <= 15;
+    }
+    
+    private function addLead($phone, $listId) {
+        $conn = $this->db->getConnection();
+        $stmt = $conn->prepare("
+            INSERT INTO vicidial_list 
+            (phone_number, list_id, status, entry_date, user) 
+            VALUES (?, ?, 'NEW', NOW(), 'API')
+        ");
+        $stmt->bind_param("ss", $phone, $listId);
+        return $stmt->execute();
+    }
+    
+    private function response($success, $message, $data = []) {
+        return json_encode([
+            'success' => $success,
+            'message' => $message,
+            'data' => $data
+        ], JSON_PRETTY_PRINT);
+    }
+}
+
+$uploader = new NumberUpload();
+echo $uploader->handleUpload();
+?>
